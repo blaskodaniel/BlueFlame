@@ -7,8 +7,8 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../domain/models.dart';
 import '../../providers.dart';
-import '../widgets/charts.dart';
 import '../widgets/common.dart';
+import '../widgets/keret_curve.dart';
 import '../widgets/motion.dart';
 
 /// A havi kedvezményes keret (jelleggörbe) szerkesztése m³-ben.
@@ -74,9 +74,6 @@ class _MonthlyScreenState extends ConsumerState<MonthlyScreen> {
           }
           final mj = _effectiveMJ(hv);
           final values = [for (final v in mj) v / hv];
-          final sumMJ = mj.fold<double>(0, (s, v) => s + v);
-          final sum = sumMJ / hv;
-          final free = m.annualLimit - sum;
           final current = m.today.month - 1;
           // Gázév sorrend: augusztustól júliusig (naptári hónap indexek).
           final order = [for (final mo in m.yearMonths) mo.month - 1];
@@ -88,58 +85,12 @@ class _MonthlyScreenState extends ConsumerState<MonthlyScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                   children: [
                     Rise(
-                      child: Panel(
-                        child: Column(
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text('Havi keretek összesen', style: sans(13, color: AppColors.muted)),
-                                      Text.rich(TextSpan(children: [
-                                        TextSpan(text: Fmt.m3(sum), style: mono(34, letterSpacing: -1, height: 1.15)),
-                                        TextSpan(text: ' m³', style: sans(14, color: AppColors.muted)),
-                                      ])),
-                                      Text('${Fmt.m3(sumMJ)} MJ · ${Fmt.decimal(hv)} MJ/m³', style: sans(12, color: AppColors.muted)),
-                                    ],
-                                  ),
-                                ),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Text('limit ${Fmt.m3(m.annualLimit)} m³', style: sans(12, color: AppColors.muted)),
-                                    Text('havi átlag ${Fmt.m3(m.annualLimit / 12)} m³', style: sans(12, color: AppColors.muted)),
-                                    if (free.round() != 0)
-                                      Text(
-                                        free > 0 ? '${Fmt.m3(free)} m³-rel a limit alatt' : '${Fmt.m3(-free)} m³-rel a limit felett',
-                                        style: sans(12, weight: FontWeight.w700, color: free > 0 ? AppColors.accent : AppColors.warn),
-                                      )
-                                    else
-                                      Text('= az éves limit', style: sans(12, weight: FontWeight.w700, color: AppColors.accent)),
-                                  ],
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 14),
-                            UsageBars(
-                              height: 60,
-                              gap: 5,
-                              radius: 4,
-                              showRecommended: false,
-                              baseDelayMs: 150,
-                              stepDelayMs: 50,
-                              valueLabelSize: 9,
-                              labelStyle: sans(10, color: AppColors.muted),
-                              bars: [
-                                for (final i in order)
-                                  BarDatum(value: values[i], label: Fmt.monthInitials[i], valueLabel: Fmt.m3(values[i]), highlight: i == current),
-                              ],
-                            ),
-                          ],
-                        ),
+                      child: KeretCurveCard(
+                        valuesM3: values,
+                        order: order,
+                        currentIndex: current,
+                        heatingValue: hv,
+                        annualLimit: m.annualLimit,
                       ),
                     ),
                     const SizedBox(height: 12),

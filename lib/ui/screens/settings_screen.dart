@@ -20,7 +20,6 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider).value ?? const AppSettings();
-    final targetSum = ref.watch(monthlyTargetsProvider).value?.fold<double>(0, (s, v) => s + v);
     final repo = ref.read(repositoryProvider);
     void set(String key, Object value) => repo.setSetting(key, value);
 
@@ -64,10 +63,10 @@ class SettingsScreen extends ConsumerWidget {
                       trailing: _Chevron(text: '${Fmt.m3(settings.annualLimit)} m³'),
                     ),
                     _Row(
-                      title: 'Havi kedvezményes keret',
+                      title: 'Havi kedvezményes keretek beállítása',
                       subtitle: 'Jelleggörbe, augusztustól júliusig',
                       onTap: () => context.push('/havi-ertekek'),
-                      trailing: _Chevron(text: targetSum == null ? null : '${Fmt.m3(targetSum / settings.heatingValue)} m³'),
+                      trailing: const _Chevron(),
                     ),
                   ]),
                 ),

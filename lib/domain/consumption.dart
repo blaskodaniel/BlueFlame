@@ -202,10 +202,14 @@ class ConsumptionModel {
   }
 
   /// A gázév havi számláinak összege eddig (az aktuális hónap eddigi részével).
-  double get billsSoFar => [
+  double get billsSoFar => monthlyBills().fold(0.0, (s, b) => s + b.total);
+
+  /// A gázév havi számlái augusztustól a mai hónappal bezárólag (az aktuális
+  /// hónap az eddig mért részével).
+  List<MonthBill> monthlyBills() => [
         for (final m in yearMonths)
-          if (!m.isAfter(today)) monthBill(m, usedInMonth(m)),
-      ].fold(0.0, (s, v) => s + v);
+          if (!m.isAfter(today)) MonthBill(m, usedInMonth(m), keretFor(m), discountPrice, marketPrice),
+      ];
 
   /// A gázév összes havi számlájának becsült összege.
   double? get estimatedBillsTotal {
@@ -288,18 +292,51 @@ class ConsumptionModel {
   /// Havi diktálásnál ezt a mennyiséget egy későbbi, hidegebb hónapban a havi
   /// keret felett is el lehet fogyasztani: a havi számlán ugyan piaci áron
   /// szerepel, de az éves elszámoláskor kedvezményes áron számolják el.
-  double get savedKeret {
+  double get savedKeret => _savedBetween(trackedStart, addDays(monthStart, -1));
+
+  /// A keret és a tényleges fogyasztás különbsége a követett napokon `from` és
+  /// `to` között (legfeljebb az adatok végéig). Pozitív: megtakarítás.
+  double _savedBetween(DateTime? from, DateTime to) {
     final start = trackedStart;
     final data = dataEnd;
-    if (start == null || data == null) return 0;
-    final lastClosed = addDays(monthStart, -1);
-    final end = data.isBefore(lastClosed) ? data : lastClosed;
+    if (start == null || data == null || from == null) return 0;
+    final first = from.isBefore(start) ? start : from;
+    final last = data.isBefore(to) ? data : to;
     var sum = 0.0;
-    for (var d = start; !d.isAfter(end); d = addDays(d, 1)) {
+    for (var d = first; !d.isAfter(last); d = addDays(d, 1)) {
       sum += recommendedOn(d) - (_daily[d] ?? 0);
     }
     return sum;
   }
+
+  /// Eddig megspórolt keret a gázévben: a lezárt hónapok és az aktuális hónap
+  /// eddig mért napjai együtt (az adatok végéig).
+  double get savedToDate => _savedBetween(trackedStart, today);
+
+  /// Az aktuális hónapban eddig megspórolt keret (a mért napokra jutó havi
+  /// keret mínusz a fogyasztás).
+  double get monthSavedToDate => _savedBetween(monthStart, today);
+
+  /// A havi keretből még hátralévő rész (0, ha már elfogyott).
+  double get monthRemainingKeret => (monthKeret - monthUsed).clamp(0, double.infinity).toDouble();
+
+  /// Ebben a hónapban még ennyi gáz fogyhat úgy, hogy a végén (az éves
+  /// elszámolás után) kedvezményes áron számolják el: a havi keretből maradt
+  /// rész és a korábbi hónapokban megspórolt tartalék.
+  double get availableThisMonth => monthRemainingKeret + savedKeret.clamp(0, double.infinity);
+
+  /// Az aktuális hónapban eddig a havi keret fölé fogyott mennyiség.
+  double get monthOverKeret => (monthUsed - monthKeret).clamp(0, double.infinity).toDouble();
+
+  /// A havi keret feletti részből ennyit fedez a korábbi megtakarítás (eddig).
+  double get monthOverCovered => monthOverKeret.clamp(0, savedKeret.clamp(0, double.infinity)).toDouble();
+
+  /// A hónap végére becsült keret feletti részből ennyit fedez a megtakarítás.
+  double get estimatedMonthOverCovered => estimatedMonthOver.clamp(0, savedKeret.clamp(0, double.infinity)).toDouble();
+
+  /// A tartalékkal fedezett túllépés miatt az éves elszámoláskor várhatóan
+  /// visszajáró összeg ebben a hónapban (a becslés szerint).
+  double get estimatedMonthRefund => estimatedMonthOverCovered * (marketPrice - discountPrice);
 
   /// Van-e már legalább részben követett, lezárt hónap a gázévben.
   bool get hasClosedTrackedMonth {
@@ -399,6 +436,32 @@ class PeriodUsage {
   final DateTime end;
   final double? used;
   final double recommended;
+}
+
+/// Egy hónap számlája havi diktálásnál: a havi keretig kedvezményes, felette
+/// piaci áron.
+class MonthBill {
+  const MonthBill(this.month, this.used, this.keret, this.discountPrice, this.marketPrice);
+
+  /// A hónap első napja.
+  final DateTime month;
+  final double used;
+  final double keret;
+  final double discountPrice;
+  final double marketPrice;
+
+  /// A havi keret feletti, piaci áron számlázott mennyiség.
+  double get over => used > keret ? used - keret : 0;
+
+  double get discountedPart => (used - over) * discountPrice;
+
+  double get marketPart => over * marketPrice;
+
+  /// A havi számla összege.
+  double get total => discountedPart + marketPart;
+
+  /// A teljes havi keret ára kedvezményes áron (a számla e fölött piaci áras részt tartalmaz).
+  double get keretCost => keret * discountPrice;
 }
 
 class MonthUsage {

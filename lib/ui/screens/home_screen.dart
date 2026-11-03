@@ -45,6 +45,8 @@ class HomeScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
+            Rise(delayMs: 300, child: _SavingsCard(model: m)),
+            const SizedBox(height: 12),
             Rise(delayMs: 320, child: _CostCard(model: m)),
             const SizedBox(height: 12),
             Rise(delayMs: 360, child: _LastWeekCard(model: m)),
@@ -292,8 +294,6 @@ class _CostCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _MonthKeretBar(model: m),
-          const SizedBox(height: 12),
-          _SavedKeretRow(model: m),
           const SizedBox(height: 14),
           _CostTableRow(
             label: '',
@@ -344,56 +344,127 @@ class _CostCard extends StatelessWidget {
   }
 }
 
-/// A lezárt hónapokból megmaradt (fel nem használt) keret: ennyivel lehet egy
-/// hidegebb hónapban a havi keret felett fogyasztani úgy, hogy az éves
-/// elszámoláskor még kedvezményes áron számolják el.
-class _SavedKeretRow extends StatelessWidget {
-  const _SavedKeretRow({required this.model});
+/// Megtakarítás: a keretből eddig fel nem használt köbméterek (zölden), és hogy
+/// ebből mennyi használható fel egy hidegebb hónapban a havi kereten felül úgy,
+/// hogy az éves elszámoláskor visszajárjon a piaci ár különbözete.
+class _SavingsCard extends StatelessWidget {
+  const _SavingsCard({required this.model});
 
   final ConsumptionModel model;
+
+  static String _signed(double v) => '${v >= 0 ? '+' : '−'}${Fmt.m3(v.abs())} m³';
 
   @override
   Widget build(BuildContext context) {
     final m = model;
-    final saved = m.savedKeret;
-    final hasData = m.hasClosedTrackedMonth;
+    final monthName = Fmt.monthNames[m.today.month - 1];
+    final hasData = m.dataEnd != null;
+    final saved = m.savedToDate;
     final positive = saved >= 0;
-    final color = !hasData ? AppColors.muted : (positive ? AppColors.accent : AppColors.warn);
-    final String note;
-    if (!hasData) {
-      note = 'Az első lezárt hónap után látszik, mennyi keret maradt meg.';
-    } else if (positive) {
-      note = 'Ennyivel fogyaszthatsz többet egy hidegebb hónapban: a havi számlán piaci áron '
-          'szerepel, de az éves elszámoláskor visszajár.';
-    } else {
-      note = 'Az eddigi hónapokban összesen ennyivel fogyott több a keretnél.';
-    }
+    final mainColor = !hasData ? AppColors.muted : (positive ? AppColors.save : AppColors.warn);
+    final reserve = m.savedKeret.clamp(0, double.infinity).toDouble();
+
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
-        color: AppColors.surface2,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.line),
+        color: AppColors.surface1,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: (hasData && positive ? AppColors.save : AppColors.line).withValues(alpha: hasData && positive ? .35 : 1)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
             children: [
-              Expanded(child: Text('Korábbi hónapokból megmaradt keret', style: sans(13, color: AppColors.muted))),
-              Text(
-                hasData ? '${positive ? '+' : '−'}${Fmt.m3(saved.abs())} m³' : '—',
-                style: mono(16, color: color),
-              ),
+              Icon(Icons.savings_outlined, size: 20, color: mainColor),
+              const SizedBox(width: 8),
+              Expanded(child: Text('Megtakarítás', style: sans(15, weight: FontWeight.w700))),
+              Text('a kerethez képest', style: sans(12, color: AppColors.muted)),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(note, style: sans(12, color: AppColors.muted)),
+          const SizedBox(height: 10),
+          if (!hasData)
+            Text('Két leolvasás után látszik, mennyit spóroltál a kerethez képest.', style: sans(13, color: AppColors.muted))
+          else ...[
+            Text.rich(TextSpan(children: [
+              TextSpan(text: _signed(saved), style: mono(30, letterSpacing: -1, color: mainColor)),
+              TextSpan(
+                text: positive ? '  megspórolva a gázévben' : '  a keret felett a gázévben',
+                style: sans(13, color: AppColors.muted),
+              ),
+            ])),
+            const SizedBox(height: 8),
+            _SavingsRow(
+              label: 'Lezárt hónapokból',
+              value: m.hasClosedTrackedMonth ? _signed(m.savedKeret) : '—',
+              color: m.savedKeret >= 0 ? AppColors.save : AppColors.warn,
+            ),
+            const SizedBox(height: 4),
+            _SavingsRow(
+              label: '$monthName, eddig',
+              value: _signed(m.monthSavedToDate),
+              color: m.monthSavedToDate >= 0 ? AppColors.save : AppColors.warn,
+            ),
+            const Divider(height: 22, color: AppColors.line),
+            Text('$monthName: még kedvezményes áron elfogyasztható', style: sans(13, color: AppColors.muted)),
+            const SizedBox(height: 2),
+            Text.rich(TextSpan(children: [
+              TextSpan(text: '${Fmt.m3(m.availableThisMonth)} m³', style: mono(20, color: AppColors.accent)),
+              TextSpan(
+                text: '  = havi keretből ${Fmt.m3(m.monthRemainingKeret)} + tartalék ${Fmt.m3(reserve)}',
+                style: sans(12, color: AppColors.muted),
+              ),
+            ])),
+            if (m.monthOverKeret > 0) ...[
+              const SizedBox(height: 8),
+              Text(
+                'A havi keret felett eddig ${Fmt.m3(m.monthOverKeret)} m³ fogyott; ebből '
+                '${Fmt.m3(m.monthOverCovered)} m³-t fedez a tartalék.',
+                style: sans(12.5, color: AppColors.warn),
+              ),
+            ],
+            if (m.estimatedMonthRefund > 0) ...[
+              const SizedBox(height: 6),
+              _SavingsRow(
+                label: 'Becsült visszatérítés az éves elszámoláskor ($monthName)',
+                value: '~${Fmt.ft(m.estimatedMonthRefund)}',
+                color: AppColors.save,
+              ),
+            ],
+            const SizedBox(height: 10),
+            Text(
+              positive
+                  ? 'A megspórolt gázért magáért nem jár pénz. Tartalékként viszont egy hidegebb hónapban '
+                      'ennyivel fogyaszthatsz a havi keret felett: azt a havi számlán piaci áron fizeted, '
+                      'de az éves elszámoláskor visszajár a különbözet.'
+                  : 'A keret feletti, piaci áron kifizetett rész az éves elszámoláskor akkor jár vissza, '
+                      'ha a gázév hátralévő részében ennyivel a keret alatt maradsz.',
+              style: sans(12, color: AppColors.muted),
+            ),
+          ],
         ],
       ),
+    );
+  }
+}
+
+class _SavingsRow extends StatelessWidget {
+  const _SavingsRow({required this.label, required this.value, required this.color});
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Expanded(child: Text(label, style: sans(13, color: AppColors.muted))),
+        const SizedBox(width: 8),
+        Text(value, style: mono(14, color: color)),
+      ],
     );
   }
 }

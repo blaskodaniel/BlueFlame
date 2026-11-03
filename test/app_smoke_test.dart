@@ -39,6 +39,9 @@ void main() {
     await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const KeklangApp()));
     await tester.pumpAndSettle();
     expect(find.text('Kékláng'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Megtakarítás'), 200);
+    expect(find.text('Megtakarítás'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Gázköltség'), 200);
     expect(find.text('Gázköltség'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Mai állás rögzítése'), 200);
     expect(find.text('Mai állás rögzítése'), findsOneWidget);
@@ -66,7 +69,7 @@ void main() {
     // A havi értékek a Beállításokból is elérhetők, és a vissza gomb oda tér vissza.
     router.go('/beallitasok');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Havi kedvezményes keret'));
+    await tester.tap(find.text('Havi kedvezményes keretek beállítása'));
     await tester.pumpAndSettle();
     expect(find.text('Havi keretek összesen'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.chevron_left_rounded));

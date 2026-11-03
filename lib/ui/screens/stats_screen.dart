@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/format.dart';
@@ -39,6 +41,8 @@ class _StatsScreenState extends State<StatsScreen> {
                   Rise(key: ValueKey(_period), child: _PeriodChart(model: m, period: _period)),
                   const SizedBox(height: 12),
                   Rise(delayMs: 150, child: _MonthlyChart(model: m)),
+                  const SizedBox(height: 12),
+                  Rise(delayMs: 220, child: _BillsChart(model: m)),
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -153,35 +157,33 @@ class _PeriodChart extends StatelessWidget {
     final String title;
     final String startLabel;
     final String endLabel;
+    final String periodName;
     switch (period) {
       case _Period.week || _Period.month:
-        final days = model.lastDays(period == _Period.week ? 7 : 30);
-        final labelled = UsageBars.labelledIndices([for (final d in days) d.used]);
-        title = period == _Period.week ? 'Elmúlt 7 nap, naponta' : 'Elmúlt 30 nap, naponta';
+        final week = period == _Period.week;
+        final days = model.lastDays(week ? 7 : 30);
+        title = week ? 'Elmúlt 7 nap, naponta' : 'Elmúlt 30 nap, naponta';
+        periodName = week ? '7 nap' : '30 nap';
         bars = [
           for (var i = 0; i < days.length; i++)
             BarDatum(
               value: days[i].used,
               recommended: days[i].recommended,
               highlight: i == days.length - 1,
-              label: period == _Period.week ? Fmt.weekdayInitials[days[i].day.weekday - 1] : null,
-              valueLabel: labelled.contains(i) ? Fmt.m3One(days[i].used!) : null,
+              label: week ? Fmt.weekdayInitials[days[i].day.weekday - 1] : null,
+              // Csak a heti nézetben fér ki minden oszlop fölé a napi érték.
+              valueLabel: week && days[i].used != null ? Fmt.m3One(days[i].used!) : null,
             ),
         ];
         startLabel = Fmt.shortDate(days.first.day);
         endLabel = Fmt.shortDate(days.last.day);
       case _Period.year:
         final weeks = model.weeklyUsageThisYear();
-        final labelled = UsageBars.labelledIndices([for (final w in weeks) w.used]);
         title = 'Gázév, hetente';
+        periodName = 'Gázév eddig';
         bars = [
           for (var i = 0; i < weeks.length; i++)
-            BarDatum(
-              value: weeks[i].used,
-              recommended: weeks[i].recommended,
-              highlight: i == weeks.length - 1,
-              valueLabel: labelled.contains(i) ? Fmt.m3(weeks[i].used!) : null,
-            ),
+            BarDatum(value: weeks[i].used, recommended: weeks[i].recommended, highlight: i == weeks.length - 1),
         ];
         startLabel = Fmt.shortDate(weeks.first.start);
         endLabel = Fmt.shortDate(weeks.last.end);
@@ -192,13 +194,15 @@ class _PeriodChart extends StatelessWidget {
       child: Column(
         children: [
           _CardHeader(title: title, legend: [
-            const LegendItem(swatch: DashedLine(color: AppColors.text), label: 'napi keret'),
+            LegendItem(swatch: const DashedLine(color: AppColors.text), label: period == _Period.year ? 'heti keret' : 'napi keret'),
             LegendItem(
               swatch: Container(width: 8, height: 8, decoration: BoxDecoration(color: AppColors.warn, borderRadius: BorderRadius.circular(2))),
               label: 'felette',
             ),
           ]),
-          const SizedBox(height: 14),
+          const SizedBox(height: 8),
+          _PeriodSummary(name: periodName, bars: bars),
+          const SizedBox(height: 12),
           UsageBars(height: 146, bars: bars, gap: bars.length > 31 ? 2 : 3, stepDelayMs: bars.length > 31 ? 12 : 25),
           if (period != _Period.week) ...[
             const SizedBox(height: 8),
@@ -208,6 +212,47 @@ class _PeriodChart extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Az időszak összegzése a diagram fölött: elfogyasztott mennyiség, a keret
+/// ugyanazokra a napokra, és a különbség (zöld: megspórolva, borostyán: felette).
+/// Csak azokat a napokat/heteket számolja, amelyekre van mért adat.
+class _PeriodSummary extends StatelessWidget {
+  const _PeriodSummary({required this.name, required this.bars});
+
+  final String name;
+  final List<BarDatum> bars;
+
+  @override
+  Widget build(BuildContext context) {
+    final measured = bars.where((b) => b.value != null);
+    if (measured.isEmpty) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: Text('$name: nincs mért adat', style: sans(12.5, color: AppColors.muted)),
+      );
+    }
+    final used = measured.fold<double>(0, (s, b) => s + b.value!);
+    final keret = measured.fold<double>(0, (s, b) => s + (b.recommended ?? 0));
+    final diff = keret - used;
+    final saved = diff >= 0;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Text.rich(
+        TextSpan(style: sans(12.5, color: AppColors.muted), children: [
+          TextSpan(text: '$name: '),
+          TextSpan(text: '${Fmt.m3(used)} m³', style: mono(12.5, color: AppColors.text)),
+          const TextSpan(text: ' · keret: '),
+          TextSpan(text: '${Fmt.m3(keret)} m³', style: mono(12.5, color: AppColors.text)),
+          const TextSpan(text: ' · '),
+          TextSpan(
+            text: saved ? '+${Fmt.m3(diff)} m³ megspórolva' : '${Fmt.m3(-diff)} m³ felette',
+            style: sans(12.5, weight: FontWeight.w700, color: saved ? AppColors.save : AppColors.warn),
+          ),
+        ]),
       ),
     );
   }
@@ -232,6 +277,136 @@ class _CardHeader extends StatelessWidget {
         children: [
           Text(title, style: sans(15, weight: FontWeight.w700)),
           Wrap(spacing: 10, runSpacing: 4, children: legend),
+        ],
+      ),
+    );
+  }
+}
+
+/// A gázév eddigi havi számlái (havi diktálás): az oszlop a számla összege, a
+/// vonal a teljes havi keret kedvezményes ára. A vonal feletti (borostyán)
+/// oszlopok hónapjában a keret feletti rész piaci áron került a számlára.
+class _BillsChart extends StatelessWidget {
+  const _BillsChart({required this.model});
+
+  final ConsumptionModel model;
+
+  @override
+  Widget build(BuildContext context) {
+    final bills = model.monthlyBills();
+    final total = bills.fold<double>(0, (s, b) => s + b.total);
+    final market = bills.fold<double>(0, (s, b) => s + b.marketPart);
+    final refund = model.refundSoFar;
+    final maxV = bills.fold<double>(0, (m, b) => math.max(m, math.max(b.total, b.keretCost)));
+    final top = maxV <= 0 ? 1.0 : maxV;
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      child: Column(
+        children: [
+          _CardHeader(title: 'Havi számlák (gázév)', legend: [
+            LegendItem(swatch: Container(width: 14, height: 2, color: AppColors.text), label: 'keret ára'),
+            LegendItem(
+              swatch: Container(width: 8, height: 8, decoration: BoxDecoration(color: AppColors.warn, borderRadius: BorderRadius.circular(2))),
+              label: 'piaci áron is',
+            ),
+          ]),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text.rich(
+              TextSpan(style: sans(12.5, color: AppColors.muted), children: [
+                const TextSpan(text: 'Eddig fizetve: '),
+                TextSpan(text: Fmt.ft(total), style: mono(12.5, color: AppColors.text)),
+                if (market > 0) ...[
+                  const TextSpan(text: ' · ebből piaci áron: '),
+                  TextSpan(text: Fmt.ft(market), style: mono(12.5, color: AppColors.warn)),
+                ],
+                if (refund > 0) ...[
+                  const TextSpan(text: ' · várhatóan visszajár: '),
+                  TextSpan(text: Fmt.ft(refund), style: sans(12.5, weight: FontWeight.w700, color: AppColors.save)),
+                ],
+              ]),
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (var i = 0; i < bills.length; i++) ...[
+            if (i > 0) const SizedBox(height: 8),
+            _BillRow(bill: bills[i], top: top, current: i == bills.length - 1, delayMs: 350 + i * 70),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Egy hónap sávja: hónapnév, a számla sávja a keret árának jelölőjével, és
+/// a teljes összeg forintban.
+class _BillRow extends StatelessWidget {
+  const _BillRow({required this.bill, required this.top, required this.current, required this.delayMs});
+
+  final MonthBill bill;
+
+  /// A legnagyobb ábrázolt érték (a sáv teljes szélessége).
+  final double top;
+  final bool current;
+  final int delayMs;
+
+  @override
+  Widget build(BuildContext context) {
+    final over = bill.marketPart > 0;
+    final color = over
+        ? AppColors.warn
+        : current
+            ? AppColors.accent
+            : AppColors.accent.withValues(alpha: .28 + (bill.total / top) * .3);
+    final month = Fmt.monthShort[bill.month.month - 1];
+    return Semantics(
+      label: '$month: ${Fmt.ft(bill.total)}${current ? ', eddig' : ''}',
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          SizedBox(
+            width: 38,
+            child: Text(month, style: sans(12, weight: current ? FontWeight.w700 : FontWeight.w400, color: current ? AppColors.text : AppColors.muted)),
+          ),
+          Expanded(
+            child: SizedBox(
+              height: 20,
+              child: LayoutBuilder(builder: (context, c) {
+                final w = c.maxWidth;
+                return Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.centerLeft,
+                  children: [
+                    Container(height: 12, decoration: BoxDecoration(color: AppColors.track, borderRadius: BorderRadius.circular(4))),
+                    Grow(
+                      horizontal: true,
+                      delayMs: delayMs,
+                      child: Container(
+                        width: bill.total <= 0 ? 0 : (bill.total / top * w).clamp(3.0, w),
+                        height: 12,
+                        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4)),
+                      ),
+                    ),
+                    Positioned(
+                      left: (bill.keretCost / top * w).clamp(0.0, w) - 1,
+                      top: 0,
+                      bottom: 0,
+                      child: Container(width: 2, decoration: BoxDecoration(color: AppColors.text, borderRadius: BorderRadius.circular(1))),
+                    ),
+                  ],
+                );
+              }),
+            ),
+          ),
+          SizedBox(
+            width: 92,
+            child: Text(
+              Fmt.ft(bill.total),
+              textAlign: TextAlign.right,
+              style: mono(12, color: over ? AppColors.warn : current ? AppColors.accent : AppColors.text),
+            ),
+          ),
         ],
       ),
     );

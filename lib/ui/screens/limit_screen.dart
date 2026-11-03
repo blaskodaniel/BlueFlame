@@ -6,6 +6,7 @@ import '../../core/theme.dart';
 import '../../domain/consumption.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
+import '../widgets/keret_curve.dart';
 import '../widgets/motion.dart';
 
 /// A kedvezményes keret áttekintése. A keret értéke csak a Beállításokban
@@ -121,6 +122,18 @@ class LimitScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   Rise(delayMs: 420, child: _PriceCard(model: m)),
+                  const SizedBox(height: 12),
+                  Rise(
+                    delayMs: 460,
+                    child: KeretCurveCard(
+                      title: 'Havi kedvezményes keret (jelleggörbe)',
+                      valuesM3: m.monthlyTargets,
+                      order: [for (final mo in m.yearMonths) mo.month - 1],
+                      currentIndex: m.today.month - 1,
+                      heatingValue: m.heatingValue,
+                      annualLimit: m.annualLimit,
+                    ),
+                  ),
                 ],
               ),
             ),

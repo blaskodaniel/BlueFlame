@@ -103,8 +103,10 @@ void main() {
     }
 
     await capture('fooldal');
-    // A Gázköltség kártya a Főoldal alján van: legörgetve is.
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -700));
+    // A Megtakarítás és a Gázköltség kártya lejjebb van: legörgetve is.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -480));
+    await capture('fooldal-megtakaritas');
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -520));
     await capture('fooldal-koltseg');
     for (final (location, name) in [
       ('/statisztika', 'statisztika'),
@@ -115,6 +117,11 @@ void main() {
     ]) {
       router.go(location);
       await capture(name);
+      if (name == 'statisztika') {
+        // A Havi számlák kártya a havi fogyasztás alatt van: legörgetve is.
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -1000));
+        await capture('statisztika-szamlak');
+      }
       if (name == 'limit') {
         // A Gázár kártya a képernyő alján van: legörgetve is.
         await tester.drag(find.byType(Scrollable).first, const Offset(0, -1000));

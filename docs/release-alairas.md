@@ -34,9 +34,96 @@ Ha az aláíró kulcs már be van állítva (1–2. lépés), egy új verzió ki
    ```
 
 5. **Ellenőrzés:** a telefonon a Beállítások alján az új verziószámnak kell látszania.
+6. **Git tag és GitHub release** (opcionális, de ajánlott): lásd
+   [Git tag és GitHub release](#git-tag-és-github-release).
 
 > **Ne használd a `flutter install` parancsot!** Telepítés előtt mindig törli az appot, és
 > vele együtt **az összes rögzített leolvasást is**.
+
+## Git tag és GitHub release
+
+A **tag** (címke) egy név, ami egy adott commitra mutat, pl. `v0.7.1`. Később ebből
+pontosan tudható, melyik kódállapotból készült egy kiadott APK. A **GitHub release** a
+taghez tartozó oldal a GitHubon, leírással és a letölthető APK-val.
+
+Elnevezés (az eddigi kiadásokhoz igazodva):
+
+- Tag: `v` + verziónév, pl. `v0.7.1` (a `pubspec.yaml` `version` sorából, a `+` előtti rész).
+- APK melléklet: `keklang-<verziónév>.apk`, pl. `keklang-0.7.1.apk`.
+
+Az alábbi parancsok a projekt mappájában futnak (VS Code terminál, cmd). A példa a
+`0.7.1` verzióval készül: írd át a sajátodra.
+
+1. **Minden változás legyen commitolva.** A tag egy commitra mutat, a nem commitolt
+   módosítások nem kerülnek bele.
+
+   ```bat
+   git status
+   git add -A
+   git commit -m "Havi számlák diagram a Statisztika oldalon (v0.7.1)"
+   ```
+
+   A `git status` végén a `nothing to commit, working tree clean` üzenetnek kell
+   megjelennie.
+
+2. **Az APK legyen ebből a commitból fordítva** (lásd [3. Fordítás](#3-fordítás)). Ha a
+   commit után még módosítottál valamit, fordítsd újra.
+
+3. **Annotált tag létrehozása.** Az annotált tag (`-a`) a címke mellé szerzőt, dátumot és
+   üzenetet is tárol:
+
+   ```bat
+   git tag -a v0.7.1 -m "v0.7.1"
+   ```
+
+   Ellenőrzés: a `git tag` kilistázza az összes taget.
+
+4. **Feltöltés a GitHubra.** A `git push` alapból nem viszi fel a tageket, ezért külön
+   kell feltölteni:
+
+   ```bat
+   git push origin master
+   git push origin v0.7.1
+   ```
+
+5. **Az APK átnevezése** a release-hez:
+
+   ```bat
+   copy build\app\outputs\flutter-apk\app-release.apk build\keklang-0.7.1.apk
+   ```
+
+6. **GitHub release létrehozása** a `gh` paranccsal (GitHub CLI; az első használat előtt
+   `gh auth login`):
+
+   ```bat
+   gh release create v0.7.1 build\keklang-0.7.1.apk --title "v0.7.1" --notes "Havi számlák diagram a Statisztika oldalon."
+   ```
+
+   A release a GitHubon a **Releases** oldalon jelenik meg
+   (`https://github.com/blaskodaniel/BlueFlame/releases`). Innen a telefonról is
+   letölthető és telepíthető az APK (lásd „Fájlként, kábel nélkül” a
+   [4. Telepítés](#4-telepítés-a-telefonra) részben).
+
+   **Böngészőből is megy:** Releases → **Draft a new release** → a tag kiválasztása →
+   cím és leírás → az APK behúzása a mellékletek közé → **Publish release**.
+
+**Ha elrontottad a taget** (pl. rossz commitra tetted), és még nem töltötted fel:
+
+```bat
+git tag -d v0.7.1
+```
+
+Ha már fel van töltve, a GitHubról is törölni kell. Ez kiadott verziónál zavart okozhat,
+ezért inkább adj ki egy új verziót (pl. `v0.7.2`):
+
+```bat
+gh release delete v0.7.1
+git push origin --delete v0.7.1
+git tag -d v0.7.1
+```
+
+> A repó nyilvános: amit a release-hez feltöltesz, azt bárki letöltheti. A `key.properties`
+> és a kulcsfájl a `.gitignore` miatt nem kerül fel, de soha ne csatold őket a release-hez.
 
 ## 1. Kulcs létrehozása (egyszer)
 

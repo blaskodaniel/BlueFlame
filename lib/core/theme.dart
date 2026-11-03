@@ -11,6 +11,9 @@ abstract final class AppColors {
   static const accent = Color(0xFF5CCBFF);
   static const onAccent = Color(0xFF04141C);
   static const warn = Color(0xFFFFB454);
+
+  /// Megtakarítás (fel nem használt keret) jelölése.
+  static const save = Color(0xFF5FD99A);
   static const track = Color(0xFF1B212E);
   static const navBg = Color(0xFF0C1017);
   static const toggleOff = Color(0xFF2A3140);

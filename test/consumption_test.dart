@@ -184,6 +184,13 @@ void main() {
       expect(m.billsSoFar, closeTo((25 * 102 + 25 * 747) + 65 * 102 + 8 * 102, 1e-6));
       expect(m.costSoFar, closeTo(123 * 102, 1e-6));
       expect(m.refundSoFar, closeTo(25 * (747 - 102), 1e-6));
+      final bills = m.monthlyBills();
+      expect(bills.map((b) => b.month), [DateTime(2026, 8), DateTime(2026, 9), DateTime(2026, 10)]);
+      expect(bills[0].marketPart, closeTo(25 * 747, 1e-6));
+      expect(bills[0].total, closeTo(25 * 102 + 25 * 747, 1e-6));
+      expect(bills[1].marketPart, 0);
+      expect(bills[2].total, closeTo(8 * 102, 1e-6));
+      expect(bills.fold<double>(0, (s, b) => s + b.total), closeTo(m.billsSoFar, 1e-6));
       expect(m.estimatedBillsTotal, greaterThanOrEqualTo(m.estimatedCost!));
       expect(m.estimatedRefund, greaterThanOrEqualTo(0));
     });
@@ -210,6 +217,37 @@ void main() {
     test('saved keret is negative after an over-keret month', () {
       final m = model([(DateTime(2026, 8, 31), 0), (DateTime(2026, 9, 30), 100), (DateTime(2026, 10, 4), 110)]);
       expect(m.savedKeret, closeTo(65 - 100, 1e-9));
+    });
+
+    test('savings to date: closed months plus the current month so far', () {
+      // Szept.: 40 m³ a 65-ös keretből (+25); okt. 1–4.: 30 m³, a 4 napra jutó keret 140×4/31.
+      final m = model([(DateTime(2026, 8, 31), 0), (DateTime(2026, 9, 30), 40), (DateTime(2026, 10, 4), 70)]);
+      expect(m.savedKeret, closeTo(25, 1e-9));
+      expect(m.monthSavedToDate, closeTo(140 * 4 / 31 - 30, 1e-9));
+      expect(m.savedToDate, closeTo(25 + 140 * 4 / 31 - 30, 1e-9));
+      expect(m.monthRemainingKeret, closeTo(110, 1e-9));
+      expect(m.availableThisMonth, closeTo(110 + 25, 1e-9));
+      expect(m.monthOverKeret, 0);
+      expect(m.monthOverCovered, 0);
+    });
+
+    test('over the month keret: the reserve covers it and the difference is refunded', () {
+      // Szept.: +25 m³ tartalék; okt. 1–4.: 150 m³ a 140-es keret mellett → 10 m³ felette.
+      final m = model([(DateTime(2026, 8, 31), 0), (DateTime(2026, 9, 30), 40), (DateTime(2026, 10, 4), 190)]);
+      expect(m.monthOverKeret, closeTo(10, 1e-9));
+      expect(m.monthOverCovered, closeTo(10, 1e-9));
+      expect(m.monthRemainingKeret, 0);
+      expect(m.availableThisMonth, closeTo(25, 1e-9));
+      // A becslés ennél többet is túlléphet, de a visszatérítés legfeljebb a tartalékig jár.
+      expect(m.estimatedMonthOverCovered, lessThanOrEqualTo(25 + 1e-9));
+      expect(m.estimatedMonthRefund, closeTo(m.estimatedMonthOverCovered * (747 - 102), 1e-6));
+    });
+
+    test('no reserve: nothing covers the over-keret part', () {
+      final m = model([(DateTime(2026, 9, 30), 0), (DateTime(2026, 10, 4), 150)]);
+      expect(m.savedKeret, 0);
+      expect(m.monthOverCovered, 0);
+      expect(m.estimatedMonthRefund, 0);
     });
 
     test('no closed tracked month yet: nothing saved', () {

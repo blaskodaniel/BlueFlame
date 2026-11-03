@@ -32,13 +32,13 @@ Minden adat a telefonon marad (SQLite adatbázisban), nincs regisztráció és n
 <table>
   <tr>
     <td align="center"><img src="docs/screenshots/fooldal.png" width="220" alt="Főoldal"><br><b>Főoldal</b><br><sub>Két gyűrű: gázév és aktuális hónap a kerethez képest</sub></td>
-    <td align="center"><img src="docs/screenshots/fooldal-koltseg.png" width="220" alt="Gázköltség"><br><b>Gázköltség</b><br><sub>Havi keret, megmaradt keret, havi számla</sub></td>
+    <td align="center"><img src="docs/screenshots/fooldal-megtakaritas.png" width="220" alt="Megtakarítás és gázköltség"><br><b>Megtakarítás, gázköltség</b><br><sub>Megspórolt m³, tartalék, havi számla</sub></td>
     <td align="center"><img src="docs/screenshots/rogzites.png" width="220" alt="Állás rögzítése"><br><b>Állás rögzítése</b><br><sub>Számjegyenkénti bevitel, fogyasztás és ára</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/statisztika.png" width="220" alt="Statisztika"><br><b>Statisztika</b><br><sub>Napi és havi bontás, a havi kerettel</sub></td>
     <td align="center"><img src="docs/screenshots/limit.png" width="220" alt="Éves limit"><br><b>Éves limit</b><br><sub>Keret, várható alakulás a gázévben</sub></td>
-    <td align="center"><img src="docs/screenshots/limit-gazar.png" width="220" alt="Gázár"><br><b>Gázár</b><br><sub>Árlépcső, havi számlák, éves elszámolás</sub></td>
+    <td align="center"><img src="docs/screenshots/limit-gazar.png" width="220" alt="Gázár"><br><b>Gázár, jelleggörbe</b><br><sub>Árlépcső, havi számlák, havi keretek</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/havi.png" width="220" alt="Havi kedvezményes keret"><br><b>Havi kedvezményes keret</b><br><sub>Hivatalos jelleggörbe, szerkeszthető</sub></td>
@@ -70,9 +70,17 @@ Minden adat a telefonon marad (SQLite adatbázisban), nincs regisztráció és n
   rész az adott havi számlán piaci áron szerepel. A Főoldal mutatja a hónap keretének
   kihasználtságát, a havi számlát, a gázév számláinak összegét és az éves elszámolás utáni
   összeget a várható visszatérítéssel. A Rögzítés a mért mennyiség árát is kiírja.
-- **Megmaradt keret:** a lezárt hónapokban fel nem használt keret összege. Ennyivel lehet egy
-  hidegebb hónapban a havi keret felett fogyasztani úgy, hogy az éves elszámoláskor még
-  kedvezményes áron számolják el. Csak a ténylegesen követett napok számítanak bele.
+- **Megtakarítás (zöld kártya):** mennyi gázt spóroltál meg eddig a kerethez képest a
+  gázévben, bontva a lezárt hónapokra és az aktuális hónapra. Mellette látszik, mennyi fogyhat
+  még ebben a hónapban kedvezményes áron (a havi keretből maradt rész és a korábban megspórolt
+  tartalék együtt). Ha túllépsz a havi kereten, azt is mutatja, mennyit fedez ebből a
+  tartalék, és ez becslés szerint mennyi visszatérítést jelent az éves elszámoláskor. Csak a
+  ténylegesen követett napok számítanak bele.
+
+  A megspórolt gázért magáért nem jár pénz: havi diktálásnál a havi keret feletti rész
+  a havi számlán piaci áron szerepel, és az éves elszámoláskor ennek a különbözete jár
+  vissza, ha éves szinten a keret alatt maradsz. A megtakarítás ezért tartalék egy hidegebb
+  hónapra.
 - **Export:** a leolvasások CSV-ben (Excelben megnyitható), és teljes biztonsági mentés
   JSON-ben (leolvasások; fűtőérték, éves limit és a két ár MJ-ben és m³-ben; havi keretek
   MJ-ben és m³-ben). Mentésnél a telefon „Mentés helye”
