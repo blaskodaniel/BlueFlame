@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Az értesítés ikonjára csak név szerint hivatkozunk Dartból: a release build ne dobja ki. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_flame" />

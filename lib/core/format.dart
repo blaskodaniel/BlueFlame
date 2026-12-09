@@ -29,6 +29,9 @@ abstract final class Fmt {
   /// Szám a szükséges tizedesekkel (legfeljebb 3), pl. `22,002` vagy `34,8`.
   static String decimal(num v) => NumberFormat('#,##0.###', 'hu').format(v);
 
+  /// Órák száma, pl. `8 óra` vagy `7,5 óra`.
+  static String hours(num v) => '${NumberFormat('#,##0.#', 'hu').format(v)} óra';
+
   /// Szorzó, pl. `7,3×`.
   static String times(double v) => '${_one.format(v)}×';
 

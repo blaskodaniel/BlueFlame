@@ -16,10 +16,13 @@ val hasReleaseKey = keystorePropertiesFile.exists()
 
 android {
     namespace = "hu.blaskodaniel.blueflame"
-    compileSdk = flutter.compileSdkVersion
+    // A flutter_local_notifications legalább 37-et kér.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // A flutter_local_notifications ütemezéséhez (java.time) kell.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -80,4 +83,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

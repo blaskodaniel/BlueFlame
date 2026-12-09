@@ -31,6 +31,8 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
   late DateTime _day;
   final _controllers = List.generate(_digitCount, (_) => TextEditingController());
   final _focus = List.generate(_digitCount, (_) => FocusNode());
+  final _hours = TextEditingController();
+  bool _wood = false;
   bool _prefilled = false;
   bool _saving = false;
 
@@ -55,6 +57,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     for (final f in _focus) {
       f.dispose();
     }
+    _hours.dispose();
     super.dispose();
   }
 
@@ -66,6 +69,18 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     for (var i = 0; i < _digitCount; i++) {
       _controllers[i].text = digits[i];
     }
+    final wood = m.woodOn(_day);
+    _wood = wood != null;
+    _hours.text = wood?.hours == null ? '' : Fmt.decimal(wood!.hours!);
+  }
+
+  /// A beírt fás órák; `null`, ha üres. Tizedesvessző és -pont is jó.
+  double? get _hoursValue => double.tryParse(_hours.text.trim().replaceAll(',', '.'));
+
+  String? get _hoursError {
+    if (!_wood || _hours.text.trim().isEmpty) return null;
+    final h = _hoursValue;
+    return h == null || h <= 0 || h > 24 ? '0 és 24 közötti óraszámot adj meg' : null;
   }
 
   static String _toDigits(double v) {
@@ -116,9 +131,11 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
-    await ref.read(repositoryProvider).saveReading(_day, _value);
+    await ref.read(repositoryProvider).saveDay(_day, _value, wood: _wood, hours: _wood ? _hoursValue : null);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Leolvasás mentve: ${Fmt.m3One(_value)} m³')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Leolvasás mentve: ${Fmt.m3One(_value)} m³${_wood ? ' · fával is fűtve' : ''}')),
+    );
     _close();
   }
 
@@ -135,6 +152,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
           }
           final editing = m.readings.any((r) => r.day == _day);
           final error = _validate(m);
+          final hoursError = _hoursError;
           return Column(
             children: [
               BackHeader(title: editing ? 'Leolvasás szerkesztése' : 'Új leolvasás', onBack: _close),
@@ -145,6 +163,14 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
                     _DateCard(day: _day, isToday: _day == m.today, onTap: () => _pickDate(m)),
                     const SizedBox(height: 16),
                     _DigitsCard(controllers: _controllers, focus: _focus, onChanged: _onDigitChanged, error: error),
+                    const SizedBox(height: 16),
+                    _WoodInput(
+                      wood: _wood,
+                      hours: _hours,
+                      error: hoursError,
+                      onWoodChanged: (v) => setState(() => _wood = v),
+                      onHoursChanged: (_) => setState(() {}),
+                    ),
                     const SizedBox(height: 16),
                     Rise(delayMs: 500, child: _DeltaCard(model: m, day: _day, value: _value)),
                     const SizedBox(height: 16),
@@ -164,7 +190,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
                 child: Column(
                   children: [
-                    PrimaryButton(label: 'Mentés', onPressed: error != null || _saving ? null : _save),
+                    PrimaryButton(label: 'Mentés', onPressed: error != null || hoursError != null || _saving ? null : _save),
                     const SizedBox(height: 4),
                     TextButton(
                       onPressed: _close,
@@ -209,6 +235,93 @@ class _DateCard extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// „Fával is fűtöttem” kapcsoló; bekapcsolva megadható, hány órát ment a fa.
+class _WoodInput extends StatelessWidget {
+  const _WoodInput({
+    required this.wood,
+    required this.hours,
+    required this.error,
+    required this.onWoodChanged,
+    required this.onHoursChanged,
+  });
+
+  final bool wood;
+  final TextEditingController hours;
+  final String? error;
+  final ValueChanged<bool> onWoodChanged;
+  final ValueChanged<String> onHoursChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final border = OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0x1AFFFFFF)));
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(16, 6, 10, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          MergeSemantics(
+            child: Row(
+              children: [
+                Icon(Icons.fireplace_rounded, size: 22, color: wood ? AppColors.wood : AppColors.muted),
+                const SizedBox(width: 12),
+                Expanded(child: Text('Fával is fűtöttem', style: sans(15, weight: FontWeight.w700))),
+                Switch(value: wood, onChanged: onWoodChanged, activeThumbColor: AppColors.wood),
+              ],
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+            alignment: Alignment.topCenter,
+            child: !wood
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(34, 2, 6, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(child: Text('Hány órát ment a fa?', style: sans(13, color: AppColors.muted))),
+                            SizedBox(
+                              width: 110,
+                              height: 44,
+                              child: TextField(
+                                controller: hours,
+                                onChanged: onHoursChanged,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+                                textAlign: TextAlign.right,
+                                style: mono(17),
+                                decoration: InputDecoration(
+                                  hintText: '–',
+                                  suffixText: 'óra',
+                                  suffixStyle: sans(13, color: AppColors.muted),
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                                  filled: true,
+                                  fillColor: AppColors.surface2,
+                                  enabledBorder: border,
+                                  focusedBorder: border.copyWith(borderSide: const BorderSide(color: AppColors.wood, width: 1.5)),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          error ?? 'Nem kötelező, de pontosabb lesz tőle a megtakarítás becslése.',
+                          style: sans(12, color: error != null ? AppColors.warn : AppColors.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+          ),
+        ],
       ),
     );
   }

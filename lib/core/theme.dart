@@ -14,6 +14,9 @@ abstract final class AppColors {
 
   /// Megtakarítás (fel nem használt keret) jelölése.
   static const save = Color(0xFF5FD99A);
+
+  /// Fűtés fával (fás napok jelölése).
+  static const wood = Color(0xFFE8875B);
   static const track = Color(0xFF1B212E);
   static const navBg = Color(0xFF0C1017);
   static const toggleOff = Color(0xFF2A3140);

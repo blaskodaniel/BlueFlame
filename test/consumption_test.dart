@@ -289,4 +289,94 @@ void main() {
       expect(s.annualLimitMJ, 63645);
     });
   });
+
+  group('wood heating', () {
+    // Okt. 28. → nov. 1. négynapos időszak (napi 10), utána napi leolvasás:
+    // gázos napokon 10, a fás nov. 5–6-án 4 m³.
+    ConsumptionModel woodModel(List<WoodDay> wood) => ConsumptionModel(
+          readings: [
+            for (final (d, v) in [
+              (DateTime(2026, 10, 28), 1000.0),
+              (DateTime(2026, 11, 1), 1040.0),
+              (DateTime(2026, 11, 2), 1050.0),
+              (DateTime(2026, 11, 3), 1060.0),
+              (DateTime(2026, 11, 4), 1070.0),
+              (DateTime(2026, 11, 5), 1074.0),
+              (DateTime(2026, 11, 6), 1078.0),
+              (DateTime(2026, 11, 7), 1088.0),
+              (DateTime(2026, 11, 8), 1098.0),
+              (DateTime(2026, 11, 9), 1108.0),
+              (DateTime(2026, 11, 10), 1118.0),
+            ])
+              MeterReading(day: d, value: v),
+          ],
+          woodDays: wood,
+          monthlyTargets: testTargets,
+          annualLimit: 1729,
+          today: DateTime(2026, 11, 10),
+          discountPrice: 102,
+          marketPrice: 747,
+        );
+
+    final wood = [
+      WoodDay(day: DateTime(2026, 11, 5), hours: 8),
+      WoodDay(day: DateTime(2026, 11, 6)),
+      // Több napos leolvasási időszakba esik: számoljuk, de nem becsülünk rá.
+      WoodDay(day: DateTime(2026, 10, 30), hours: 5),
+    ];
+
+    test('savings are measured against nearby gas-only days', () {
+      final m = woodModel(wood);
+      expect(m.gasBaselineFor(DateTime(2026, 11, 5)), closeTo(10, 1e-9));
+      final s = m.yearWoodSavings;
+      expect(s.days, 3);
+      expect(s.hours, 13);
+      expect(s.measuredDays, 2);
+      expect(s.savedM3, closeTo(12, 1e-9));
+      // Novemberben 78 m³ fogyott, +12 is a 190-es keretben marad: kedvezményes ár.
+      expect(s.savedFt, closeTo(12 * 102, 1e-6));
+      expect(s.avgWoodDay, closeTo(4, 1e-9));
+      expect(s.avgGasDay, closeTo(10, 1e-9));
+      // Csak a nov. 5-i (8 órás) nap számít: 6 m³ / 8 óra.
+      expect(s.m3PerHour, closeTo(.75, 1e-9));
+    });
+
+    test('saved gas is valued by the annual settlement, not the monthly bill', () {
+      final m = ConsumptionModel(
+        readings: [
+          for (var d = 1; d <= 20; d++) MeterReading(day: DateTime(2026, 11, d), value: d * 12.0 - (d >= 10 ? 8 : 0)),
+        ],
+        woodDays: [WoodDay(day: DateTime(2026, 11, 10))],
+        monthlyTargets: testTargets,
+        annualLimit: 1729,
+        today: DateTime(2026, 11, 20),
+        discountPrice: 102,
+        marketPrice: 747,
+      );
+      // A havi keret (190) felett van, de az éves (1729) kereten belül: kedvezményes ár.
+      final s = m.yearWoodSavings;
+      expect(s.savedM3, closeTo(8, 1e-9));
+      expect(s.savedFt, closeTo(8 * 102, 1e-6));
+    });
+
+    test('no baseline without enough gas-only days', () {
+      final m = woodModel([
+        for (var d = 2; d <= 10; d++) WoodDay(day: DateTime(2026, 11, d)),
+      ]);
+      final s = m.yearWoodSavings;
+      expect(s.days, 9);
+      expect(s.measuredDays, 0);
+      expect(s.savedM3, 0);
+      expect(s.avgWoodDay, isNull);
+    });
+
+    test('daily and weekly breakdowns carry the wood marks', () {
+      final m = woodModel(wood);
+      final days = m.lastDays(7);
+      expect([for (final d in days) d.wood != null], [false, true, true, false, false, false, false]);
+      expect(days[1].wood!.hours, 8);
+      final week = m.weeklyUsageThisYear().firstWhere((w) => w.start == DateTime(2026, 11, 2));
+      expect(week.woodDays, 2);
+    });
+  });
 }

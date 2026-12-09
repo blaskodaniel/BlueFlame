@@ -139,6 +139,7 @@ class _RingCard extends StatelessWidget {
                   ratio: m.monthUsedRatio,
                   pace: m.monthKeret <= 0 ? 0 : m.monthKeretToDate / m.monthKeret,
                   paceValue: m.monthKeretToDate,
+                  dailyKeret: m.monthKeret / m.monthEnd.day,
                 ),
               ),
             ],
@@ -188,6 +189,7 @@ class _MiniRing extends StatelessWidget {
     required this.ratio,
     required this.pace,
     required this.paceValue,
+    this.dailyKeret,
   });
 
   final String title;
@@ -197,6 +199,9 @@ class _MiniRing extends StatelessWidget {
   final double ratio;
   final double pace;
   final double paceValue;
+
+  /// Ha meg van adva: a napi ajánlott keret (m³), a jelölő alatt.
+  final double? dailyKeret;
 
   @override
   Widget build(BuildContext context) {
@@ -240,6 +245,10 @@ class _MiniRing extends StatelessWidget {
             Text('ma: ${Fmt.m3(paceValue)} m³', style: mono(12, weight: FontWeight.w400, color: AppColors.muted)),
           ],
         ),
+        if (dailyKeret != null) ...[
+          const SizedBox(height: 4),
+          Text('napi keret: ${Fmt.m3One(dailyKeret!)} m³', style: mono(12, weight: FontWeight.w400, color: AppColors.muted)),
+        ],
       ],
     );
   }
@@ -642,6 +651,7 @@ class _LastWeekCard extends StatelessWidget {
                   label: Fmt.weekdayInitials[days[i].day.weekday - 1],
                   valueLabel: days[i].used == null ? null : Fmt.m3One(days[i].used!),
                   highlight: i == days.length - 1,
+                  wood: days[i].wood != null,
                 ),
             ],
           ),

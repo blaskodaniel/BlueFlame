@@ -15,18 +15,22 @@ void main() {
   ];
 
   test('CSV: BOM, header, sorted rows with decimal comma and deltas', () {
-    final csv = buildReadingsCsv(readings);
+    final csv = buildReadingsCsv(readings, woodDays: [
+      WoodDay(day: DateTime(2026, 10, 2), hours: 7.5),
+      WoodDay(day: DateTime(2026, 10, 4)),
+    ]);
     expect(csv.startsWith('﻿'), isTrue);
     final lines = csv.substring(1).trim().split(RegExp(r'\r?\n'));
-    expect(lines.first, 'Dátum;Mérőállás (m³);Fogyasztás az előző leolvasás óta (m³);Napok');
-    expect(lines[1], '2026-10-01;14890,900;;');
-    expect(lines[2], '2026-10-02;14901,125;10,225;1');
-    expect(lines[3], '2026-10-04;14908,000;6,875;2');
+    expect(lines.first, 'Dátum;Mérőállás (m³);Fogyasztás az előző leolvasás óta (m³);Napok;Fával is fűtve;Fa (óra)');
+    expect(lines[1], '2026-10-01;14890,900;;;;');
+    expect(lines[2], '2026-10-02;14901,125;10,225;1;igen;7,5');
+    expect(lines[3], '2026-10-04;14908,000;6,875;2;igen;');
   });
 
   test('JSON backup contains everything and parses back', () {
     final json = buildBackupJson(
       readings: readings,
+      woodDays: [WoodDay(day: DateTime(2026, 10, 2), hours: 8)],
       settings: AppSettings.fromMap({AppSettings.kHeatingValue: '34.8', AppSettings.kAnimations: 'false'}),
       monthlyKeretMJ: defaultMonthlyKeretMJ,
       appVersion: '0.5.0 (6)',
@@ -34,7 +38,10 @@ void main() {
     );
     final data = jsonDecode(json) as Map<String, dynamic>;
     expect(data['app'], 'Kékláng');
-    expect(data['format'], 1);
+    expect(data['format'], 2);
+    expect(data['woodDays'], [
+      {'date': '2026-10-02', 'hours': 8},
+    ]);
     expect(data['appVersion'], '0.5.0 (6)');
     // Csak a gázhoz tartozó, működő beállítások kerülnek bele.
     expect(data['settings'], {

@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell($env:Path=\"C:\\\\Develop\\\\flutter\\\\bin;$env:Path\"; flutter analyze lib/core/reminders.dart lib/ui/screens/home_screen.dart)"
+    ]
+  }
+}

@@ -17,6 +17,8 @@ final repositoryProvider = Provider<GasRepository>((ref) => GasRepository(ref.wa
 
 final readingsProvider = StreamProvider<List<MeterReading>>((ref) => ref.watch(repositoryProvider).watchReadings());
 
+final woodDaysProvider = StreamProvider<List<WoodDay>>((ref) => ref.watch(repositoryProvider).watchWoodDays());
+
 /// A havi kedvezményes keret MJ-ben (naptári hónap szerint, 0 = január).
 final monthlyTargetsProvider = StreamProvider<List<double>>((ref) => ref.watch(repositoryProvider).watchMonthlyTargets());
 
@@ -26,6 +28,15 @@ final settingsProvider = StreamProvider<AppSettings>((ref) => ref.watch(reposito
 final appVersionProvider = FutureProvider<String>((ref) async {
   final info = await PackageInfo.fromPlatform();
   return '${info.version} (${info.buildNumber})';
+});
+
+/// Az emlékeztető ütemezéséhez szükséges adatok; ha bármelyik változik,
+/// újra kell ütemezni.
+final reminderInputsProvider = Provider<({bool enabled, int minutes, DateTime? lastReading})?>((ref) {
+  final s = ref.watch(settingsProvider).value;
+  final r = ref.watch(readingsProvider).value;
+  if (s == null || r == null) return null;
+  return (enabled: s.dailyReminder, minutes: s.reminderMinutes, lastReading: r.isEmpty ? null : r.last.day);
 });
 
 /// A mai nap; teszteknél felülírható.
@@ -38,16 +49,19 @@ final consumptionProvider = Provider<AsyncValue<ConsumptionModel>>((ref) {
   final readings = ref.watch(readingsProvider);
   final targets = ref.watch(monthlyTargetsProvider);
   final settings = ref.watch(settingsProvider);
-  for (final v in <AsyncValue<Object>>[readings, targets, settings]) {
+  final wood = ref.watch(woodDaysProvider);
+  for (final v in <AsyncValue<Object>>[readings, targets, settings, wood]) {
     if (v case AsyncError(:final error, :final stackTrace)) return AsyncError(error, stackTrace);
   }
   final r = readings.value;
   final t = targets.value;
   final s = settings.value;
-  if (r == null || t == null || s == null) return const AsyncLoading();
+  final w = wood.value;
+  if (r == null || t == null || s == null || w == null) return const AsyncLoading();
   // A modell m³-ben számol: az MJ-ben tárolt kereteket a fűtőértékkel váltjuk át.
   return AsyncData(ConsumptionModel(
     readings: r,
+    woodDays: w,
     monthlyTargets: [for (final mj in t) mj / s.heatingValue],
     annualLimit: s.annualLimit,
     heatingValue: s.heatingValue,

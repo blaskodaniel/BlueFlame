@@ -6,6 +6,15 @@ class MeterReading {
   final double value;
 }
 
+/// Egy nap, amikor a gáz mellett fával is fűtöttünk. [hours]: hány órát ment
+/// a fa (`null`, ha nincs megadva).
+class WoodDay {
+  const WoodDay({required this.day, this.hours});
+
+  final DateTime day;
+  final double? hours;
+}
+
 /// A hivatalos havi kedvezményes keret (jelleggörbe) MJ-ben, naptári hónap
 /// szerint indexelve: január–december. Összege a teljes éves keret.
 /// Forrás: MVM Next tájékoztató a földgázszámláról (2024. aug. 1-jétől rögzített).
@@ -61,8 +70,8 @@ class AppSettings {
     this.heatingValue = defaultHeatingValue,
     this.discountPrice = defaultDiscountPrice,
     this.marketPriceMJ = defaultMarketPriceMJ,
-    this.dailyReminder = true,
-    this.reminderMinutes = 19 * 60,
+    this.dailyReminder = false,
+    this.reminderMinutes = 22 * 60,
     this.notifyAt80 = true,
     this.notifyAt95 = true,
     this.weeklySummary = false,

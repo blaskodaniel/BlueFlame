@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Az értesítés kis ikonja (láng); az Android egyszínűként jeleníti meg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,2C12,2 6,8.2 6,13.5C6,17.1 8.7,20 12,20C15.3,20 18,17.1 18,13.5C18,10.6 16.3,8.4 15,7C15,9 14,10.5 12.8,11C13.3,8 12,4.5 12,2ZM12,18C10.6,18 9.5,16.8 9.5,15.4C9.5,13.6 12,11 12,11C12,11 14.5,13.6 14.5,15.4C14.5,16.8 13.4,18 12,18Z" />
+</vector>

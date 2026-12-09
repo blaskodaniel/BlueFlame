@@ -44,6 +44,8 @@ class _StatsScreenState extends State<StatsScreen> {
                   const SizedBox(height: 12),
                   Rise(delayMs: 220, child: _BillsChart(model: m)),
                   const SizedBox(height: 12),
+                  Rise(delayMs: 260, child: _WoodCard(model: m)),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
@@ -173,6 +175,7 @@ class _PeriodChart extends StatelessWidget {
               label: week ? Fmt.weekdayInitials[days[i].day.weekday - 1] : null,
               // Csak a heti nézetben fér ki minden oszlop fölé a napi érték.
               valueLabel: week && days[i].used != null ? Fmt.m3One(days[i].used!) : null,
+              wood: days[i].wood != null,
             ),
         ];
         startLabel = Fmt.shortDate(days.first.day);
@@ -183,7 +186,12 @@ class _PeriodChart extends StatelessWidget {
         periodName = 'Gázév eddig';
         bars = [
           for (var i = 0; i < weeks.length; i++)
-            BarDatum(value: weeks[i].used, recommended: weeks[i].recommended, highlight: i == weeks.length - 1),
+            BarDatum(
+              value: weeks[i].used,
+              recommended: weeks[i].recommended,
+              highlight: i == weeks.length - 1,
+              wood: weeks[i].woodDays > 0,
+            ),
         ];
         startLabel = Fmt.shortDate(weeks.first.start);
         endLabel = Fmt.shortDate(weeks.last.end);
@@ -199,6 +207,7 @@ class _PeriodChart extends StatelessWidget {
               swatch: Container(width: 8, height: 8, decoration: BoxDecoration(color: AppColors.warn, borderRadius: BorderRadius.circular(2))),
               label: 'felette',
             ),
+            if (bars.any((b) => b.wood)) const LegendItem(swatch: WoodIcon(size: 11), label: 'fa is'),
           ]),
           const SizedBox(height: 8),
           _PeriodSummary(name: periodName, bars: bars),
@@ -407,6 +416,100 @@ class _BillRow extends StatelessWidget {
               style: mono(12, color: over ? AppColors.warn : current ? AppColors.accent : AppColors.text),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Fűtés fával a gázévben: fás napok, órák és a becsült megtakarítás a közeli,
+/// csak gázos napokhoz képest.
+class _WoodCard extends StatelessWidget {
+  const _WoodCard({required this.model});
+
+  final ConsumptionModel model;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = model.yearWoodSavings;
+    final muted = sans(12.5, color: AppColors.muted);
+    final Widget body;
+    if (w.days == 0) {
+      body = Text('Még nincs fás nap. A leolvasás rögzítésekor jelölheted, ha aznap fával is fűtöttél.', style: muted);
+    } else {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text.rich(TextSpan(style: muted, children: [
+            TextSpan(text: '${w.days} fás nap', style: mono(12.5, color: AppColors.text)),
+            if (w.hours > 0) ...[
+              const TextSpan(text: ' · '),
+              TextSpan(text: Fmt.hours(w.hours), style: mono(12.5, color: AppColors.text)),
+            ],
+          ])),
+          const SizedBox(height: 10),
+          if (w.measuredDays == 0)
+            Text(
+              'A megtakarítás becsléséhez egymást követő napokon kell leolvasni, és a fás nap körül '
+              'kell lennie legalább ${ConsumptionModel.woodBaselineMinDays} csak gázos napnak is.',
+              style: muted,
+            )
+          else ...[
+            Text('Becsült megtakarítás', style: muted),
+            const SizedBox(height: 2),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.end,
+              spacing: 10,
+              children: [
+                Text('≈ ${Fmt.m3One(w.savedM3)} m³', style: mono(24, letterSpacing: -.5, color: w.savedM3 >= 0 ? AppColors.save : AppColors.warn)),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Text('≈ ${Fmt.ft(w.savedFt)}', style: mono(14, color: w.savedFt >= 0 ? AppColors.save : AppColors.warn)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            _WoodRow(label: 'Gázos napokon', value: '${Fmt.m3One(w.avgGasDay!)} m³/nap'),
+            _WoodRow(label: 'Fás napokon', value: '${Fmt.m3One(w.avgWoodDay!)} m³/nap', color: AppColors.wood),
+            if (w.m3PerHour != null) _WoodRow(label: '1 óra fa', value: '≈ ${Fmt.decimal((w.m3PerHour! * 100).round() / 100)} m³ gáz'),
+            const SizedBox(height: 8),
+            Text(
+              '${w.measuredDays} fás nap alapján, a ±${ConsumptionModel.woodBaselineWindow} napon belüli, csak gázos napokhoz mérve. '
+              'Csak azok a napok számítanak, amelyek előtti napon is volt leolvasás.',
+              style: sans(11, color: AppColors.muted),
+            ),
+          ],
+        ],
+      );
+    }
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+      child: Column(
+        children: [
+          _CardHeader(title: 'Fűtés fával (gázév)', legend: const [LegendItem(swatch: WoodIcon(size: 11), label: 'fás nap')]),
+          const SizedBox(height: 8),
+          Align(alignment: Alignment.centerLeft, child: body),
+        ],
+      ),
+    );
+  }
+}
+
+class _WoodRow extends StatelessWidget {
+  const _WoodRow({required this.label, required this.value, this.color = AppColors.text});
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: sans(12.5, color: AppColors.muted))),
+          Text(value, style: mono(12.5, color: color)),
         ],
       ),
     );

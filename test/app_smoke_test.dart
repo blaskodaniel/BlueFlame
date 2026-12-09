@@ -33,7 +33,10 @@ void main() {
     var value = 14000.0;
     for (var d = DateTime(2026, 9, 1); d.isBefore(DateTime(2026, 10, 4)); d = DateTime(d.year, d.month, d.day + 1)) {
       await repo.saveReading(d, value);
-      value += 3.5;
+      // Fás napokon (minden 5.) kevesebb gáz fogy.
+      final wood = d.day % 5 == 0;
+      if (wood) await repo.setWoodDay(d, wood: true, hours: 8);
+      value += wood ? 1.5 : 3.5;
     }
 
     await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const KeklangApp()));
@@ -61,10 +64,24 @@ void main() {
       expect(tester.takeException(), isNull, reason: location);
     }
 
-    // A rögzítés az előző állással van kitöltve; mentés után megjelenik a mai sor.
+    // A rögzítés az előző állással van kitöltve; fás napnak jelölve, órákkal
+    // mentjük, és megjelenik a mai sor.
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'óra'), '7,5');
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Mentés'));
     await tester.pumpAndSettle();
-    expect(container.read(consumptionProvider).value!.hasReadingToday, isTrue);
+    final m = container.read(consumptionProvider).value!;
+    expect(m.hasReadingToday, isTrue);
+    expect(m.woodOn(DateTime(2026, 10, 4))?.hours, 7.5);
+
+    // A statisztikán ott a fás kártya a becsült megtakarítással.
+    router.go('/statisztika');
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Becsült megtakarítás'), 200);
+    expect(find.text('Fűtés fával (gázév)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
 
     // A havi értékek a Beállításokból is elérhetők, és a vissza gomb oda tér vissza.
     router.go('/beallitasok');

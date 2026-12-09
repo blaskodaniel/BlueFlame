@@ -644,12 +644,230 @@ class SettingEntriesCompanion extends UpdateCompanion<SettingEntry> {
   }
 }
 
+class $WoodDaysTable extends WoodDays
+    with TableInfo<$WoodDaysTable, WoodDayRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WoodDaysTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<DateTime> day = GeneratedColumn<DateTime>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _hoursMeta = const VerificationMeta('hours');
+  @override
+  late final GeneratedColumn<double> hours = GeneratedColumn<double>(
+    'hours',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [day, hours];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'wood_days';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WoodDayRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('hours')) {
+      context.handle(
+        _hoursMeta,
+        hours.isAcceptableOrUnknown(data['hours']!, _hoursMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {day};
+  @override
+  WoodDayRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WoodDayRow(
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}day'],
+      )!,
+      hours: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}hours'],
+      ),
+    );
+  }
+
+  @override
+  $WoodDaysTable createAlias(String alias) {
+    return $WoodDaysTable(attachedDatabase, alias);
+  }
+}
+
+class WoodDayRow extends DataClass implements Insertable<WoodDayRow> {
+  final DateTime day;
+  final double? hours;
+  const WoodDayRow({required this.day, this.hours});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['day'] = Variable<DateTime>(day);
+    if (!nullToAbsent || hours != null) {
+      map['hours'] = Variable<double>(hours);
+    }
+    return map;
+  }
+
+  WoodDaysCompanion toCompanion(bool nullToAbsent) {
+    return WoodDaysCompanion(
+      day: Value(day),
+      hours: hours == null && nullToAbsent
+          ? const Value.absent()
+          : Value(hours),
+    );
+  }
+
+  factory WoodDayRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WoodDayRow(
+      day: serializer.fromJson<DateTime>(json['day']),
+      hours: serializer.fromJson<double?>(json['hours']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'day': serializer.toJson<DateTime>(day),
+      'hours': serializer.toJson<double?>(hours),
+    };
+  }
+
+  WoodDayRow copyWith({
+    DateTime? day,
+    Value<double?> hours = const Value.absent(),
+  }) => WoodDayRow(
+    day: day ?? this.day,
+    hours: hours.present ? hours.value : this.hours,
+  );
+  WoodDayRow copyWithCompanion(WoodDaysCompanion data) {
+    return WoodDayRow(
+      day: data.day.present ? data.day.value : this.day,
+      hours: data.hours.present ? data.hours.value : this.hours,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WoodDayRow(')
+          ..write('day: $day, ')
+          ..write('hours: $hours')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(day, hours);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WoodDayRow &&
+          other.day == this.day &&
+          other.hours == this.hours);
+}
+
+class WoodDaysCompanion extends UpdateCompanion<WoodDayRow> {
+  final Value<DateTime> day;
+  final Value<double?> hours;
+  final Value<int> rowid;
+  const WoodDaysCompanion({
+    this.day = const Value.absent(),
+    this.hours = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WoodDaysCompanion.insert({
+    required DateTime day,
+    this.hours = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : day = Value(day);
+  static Insertable<WoodDayRow> custom({
+    Expression<DateTime>? day,
+    Expression<double>? hours,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (day != null) 'day': day,
+      if (hours != null) 'hours': hours,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WoodDaysCompanion copyWith({
+    Value<DateTime>? day,
+    Value<double?>? hours,
+    Value<int>? rowid,
+  }) {
+    return WoodDaysCompanion(
+      day: day ?? this.day,
+      hours: hours ?? this.hours,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (day.present) {
+      map['day'] = Variable<DateTime>(day.value);
+    }
+    if (hours.present) {
+      map['hours'] = Variable<double>(hours.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WoodDaysCompanion(')
+          ..write('day: $day, ')
+          ..write('hours: $hours, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $ReadingsTable readings = $ReadingsTable(this);
   late final $MonthlyTargetsTable monthlyTargets = $MonthlyTargetsTable(this);
   late final $SettingEntriesTable settingEntries = $SettingEntriesTable(this);
+  late final $WoodDaysTable woodDays = $WoodDaysTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -658,6 +876,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     readings,
     monthlyTargets,
     settingEntries,
+    woodDays,
   ];
 }
 
@@ -1091,6 +1310,143 @@ typedef $$SettingEntriesTableProcessedTableManager =
       SettingEntry,
       PrefetchHooks Function()
     >;
+typedef $$WoodDaysTableCreateCompanionBuilder = WoodDaysCompanion Function({
+  required DateTime day,
+  Value<double?> hours,
+  Value<int> rowid,
+});
+typedef $$WoodDaysTableUpdateCompanionBuilder = WoodDaysCompanion Function({
+  Value<DateTime> day,
+  Value<double?> hours,
+  Value<int> rowid,
+});
+
+class $$WoodDaysTableFilterComposer
+    extends Composer<_$AppDatabase, $WoodDaysTable> {
+  $$WoodDaysTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<DateTime> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get hours => $composableBuilder(
+    column: $table.hours,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$WoodDaysTableOrderingComposer
+    extends Composer<_$AppDatabase, $WoodDaysTable> {
+  $$WoodDaysTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<DateTime> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get hours => $composableBuilder(
+    column: $table.hours,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$WoodDaysTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WoodDaysTable> {
+  $$WoodDaysTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<DateTime> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<double> get hours =>
+      $composableBuilder(column: $table.hours, builder: (column) => column);
+}
+
+class $$WoodDaysTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WoodDaysTable,
+          WoodDayRow,
+          $$WoodDaysTableFilterComposer,
+          $$WoodDaysTableOrderingComposer,
+          $$WoodDaysTableAnnotationComposer,
+          $$WoodDaysTableCreateCompanionBuilder,
+          $$WoodDaysTableUpdateCompanionBuilder,
+          (
+            WoodDayRow,
+            BaseReferences<_$AppDatabase, $WoodDaysTable, WoodDayRow>,
+          ),
+          WoodDayRow,
+          PrefetchHooks Function()
+        > {
+  $$WoodDaysTableTableManager(_$AppDatabase db, $WoodDaysTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WoodDaysTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WoodDaysTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WoodDaysTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<DateTime> day = const Value.absent(),
+            Value<double?> hours = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => WoodDaysCompanion(day: day, hours: hours, rowid: rowid),
+          createCompanionCallback: ({
+            required DateTime day,
+            Value<double?> hours = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => WoodDaysCompanion.insert(day: day, hours: hours, rowid: rowid),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$WoodDaysTable, WoodDayRow>(table),
+                  BaseReferences<_$AppDatabase, $WoodDaysTable, WoodDayRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$WoodDaysTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WoodDaysTable,
+      WoodDayRow,
+      $$WoodDaysTableFilterComposer,
+      $$WoodDaysTableOrderingComposer,
+      $$WoodDaysTableAnnotationComposer,
+      $$WoodDaysTableCreateCompanionBuilder,
+      $$WoodDaysTableUpdateCompanionBuilder,
+      (WoodDayRow, BaseReferences<_$AppDatabase, $WoodDaysTable, WoodDayRow>),
+      WoodDayRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -1101,4 +1457,6 @@ class $AppDatabaseManager {
       $$MonthlyTargetsTableTableManager(_db, _db.monthlyTargets);
   $$SettingEntriesTableTableManager get settingEntries =>
       $$SettingEntriesTableTableManager(_db, _db.settingEntries);
+  $$WoodDaysTableTableManager get woodDays =>
+      $$WoodDaysTableTableManager(_db, _db.woodDays);
 }

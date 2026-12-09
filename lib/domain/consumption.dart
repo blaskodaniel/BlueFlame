@@ -15,6 +15,7 @@ DateTime gasYearStartFor(DateTime day) =>
 class ConsumptionModel {
   ConsumptionModel({
     required List<MeterReading> readings,
+    List<WoodDay> woodDays = const [],
     required List<double> monthlyTargets,
     required this.annualLimit,
     required DateTime today,
@@ -25,6 +26,9 @@ class ConsumptionModel {
         readings = [...readings]..sort((a, b) => a.day.compareTo(b.day)),
         monthlyTargets = List.unmodifiable(monthlyTargets),
         today = dayOf(today) {
+    for (final w in woodDays) {
+      _wood[dayOf(w.day)] = w;
+    }
     for (var i = 1; i < this.readings.length; i++) {
       final a = this.readings[i - 1];
       final b = this.readings[i];
@@ -34,6 +38,7 @@ class ConsumptionModel {
       for (var k = 1; k <= n; k++) {
         _daily[addDays(a.day, k)] = perDay;
       }
+      if (n == 1) _singleDay.add(b.day);
     }
   }
 
@@ -56,6 +61,11 @@ class ConsumptionModel {
   final double marketPrice;
   final DateTime today;
   final Map<DateTime, double> _daily = {};
+  final Map<DateTime, WoodDay> _wood = {};
+
+  /// Napok, amelyek fogyasztását egy egynapos leolvasási időszak adja (az
+  /// előző napon is volt leolvasás), vagyis pontosan ahhoz a naphoz tartozik.
+  final Set<DateTime> _singleDay = {};
 
   GasPricing get pricing => GasPricing(limit: annualLimit, discountPrice: discountPrice, marketPrice: marketPrice);
 
@@ -74,6 +84,9 @@ class ConsumptionModel {
 
   /// Egy nap fogyasztása, vagy `null`, ha arra a napra nincs adat.
   double? usageOn(DateTime day) => _daily[dayOf(day)];
+
+  /// Az aznapi fás jelölés, vagy `null`, ha csak gázzal fűtöttünk.
+  WoodDay? woodOn(DateTime day) => _wood[dayOf(day)];
 
   double usedBetween(DateTime from, DateTime to) {
     var sum = 0.0;
@@ -369,13 +382,88 @@ class ConsumptionModel {
   }
 
   // ---------------------------------------------------------------------------
+  // Fűtés fával
+  //
+  // A fás napok megtakarítását a közeli, csak gázos napokhoz mérjük: egy fás
+  // nap fogyasztását a ±[woodBaselineWindow] napon belüli gázos napok
+  // átlagával vetjük össze. Csak az egynapos leolvasású napok számítanak
+  // (ahol az előző napon is volt leolvasás), mert több napos időszaknál a
+  // fogyasztás egyenletesen oszlik szét, és egy nap hatása nem különíthető el.
+  // ---------------------------------------------------------------------------
+
+  /// A viszonyítási időszak fele napokban (± ennyi nap a fás nap körül).
+  static const woodBaselineWindow = 14;
+
+  /// Legalább ennyi gázos nap kell a viszonyításhoz.
+  static const woodBaselineMinDays = 2;
+
+  /// A `day` körüli, csak gázos, egynapos leolvasású napok átlagos
+  /// fogyasztása, vagy `null`, ha nincs elég ilyen nap.
+  double? gasBaselineFor(DateTime day) {
+    var sum = 0.0;
+    var n = 0;
+    for (var k = -woodBaselineWindow; k <= woodBaselineWindow; k++) {
+      final d = addDays(day, k);
+      if (k == 0 || _wood.containsKey(d) || !_singleDay.contains(d)) continue;
+      sum += _daily[d]!;
+      n++;
+    }
+    return n < woodBaselineMinDays ? null : sum / n;
+  }
+
+  /// A fás napok összesítése `from` és `to` között (bezárólag).
+  WoodSavings woodSavings(DateTime from, DateTime to) {
+    var days = 0;
+    var hours = 0.0;
+    var measured = 0;
+    var woodUsed = 0.0;
+    var baselineSum = 0.0;
+    var hourSaved = 0.0;
+    var hourSum = 0.0;
+    for (final w in _wood.values) {
+      if (w.day.isBefore(from) || w.day.isAfter(to)) continue;
+      days++;
+      hours += w.hours ?? 0;
+      if (!_singleDay.contains(w.day)) continue;
+      final base = gasBaselineFor(w.day);
+      if (base == null) continue;
+      final used = _daily[w.day]!;
+      measured++;
+      woodUsed += used;
+      baselineSum += base;
+      if (w.hours != null && w.hours! > 0) {
+        hourSaved += base - used;
+        hourSum += w.hours!;
+      }
+    }
+    // Ft: az éves elszámolás szerint, vagyis mennyivel kerülne többe a gázév
+    // eddigi fogyasztása a megspórolt gázzal. Az éves kereten belül ez
+    // kedvezményes ár; piaci áron csak a keret fölé eső rész számít.
+    final saved = baselineSum - woodUsed;
+    final ft = pricing.costOf(yearUsed + saved) - pricing.costOf(yearUsed);
+    return WoodSavings(
+      days: days,
+      hours: hours,
+      measuredDays: measured,
+      savedM3: saved,
+      savedFt: ft,
+      avgWoodDay: measured == 0 ? null : woodUsed / measured,
+      avgGasDay: measured == 0 ? null : baselineSum / measured,
+      m3PerHour: hourSum <= 0 ? null : hourSaved / hourSum,
+    );
+  }
+
+  /// A gázév eddigi fás napjainak összesítése.
+  WoodSavings get yearWoodSavings => woodSavings(yearStart, today);
+
+  // ---------------------------------------------------------------------------
   // Bontások a diagramokhoz
   // ---------------------------------------------------------------------------
 
   /// Az utolsó `n` nap (a mai nappal bezárólag) fogyasztása, régebbitől az újabbig.
   List<DailyUsage> lastDays(int n) => [
         for (var i = n - 1; i >= 0; i--)
-          DailyUsage(addDays(today, -i), usageOn(addDays(today, -i)), recommendedOn(addDays(today, -i))),
+          DailyUsage(addDays(today, -i), usageOn(addDays(today, -i)), recommendedOn(addDays(today, -i)), wood: woodOn(addDays(today, -i))),
       ];
 
   /// Az utolsó `n` nap átlaga azokra a napokra, amelyekre van adat.
@@ -406,15 +494,17 @@ class ConsumptionModel {
       var used = 0.0;
       var rec = 0.0;
       var hasData = false;
+      var wood = 0;
       for (var d = start; !d.isAfter(end); d = addDays(d, 1)) {
         final u = _daily[d];
         if (u != null) {
           used += u;
           hasData = true;
         }
+        if (_wood.containsKey(d)) wood++;
         rec += recommendedOn(d);
       }
-      result.add(PeriodUsage(start, end, hasData ? used : null, rec));
+      result.add(PeriodUsage(start, end, hasData ? used : null, rec, woodDays: wood));
       start = addDays(end, 1);
     }
     return result;
@@ -422,20 +512,65 @@ class ConsumptionModel {
 }
 
 class DailyUsage {
-  const DailyUsage(this.day, this.used, this.recommended);
+  const DailyUsage(this.day, this.used, this.recommended, {this.wood});
 
   final DateTime day;
   final double? used;
   final double recommended;
+
+  /// Fás jelölés, ha aznap fával is fűtöttünk.
+  final WoodDay? wood;
 }
 
 class PeriodUsage {
-  const PeriodUsage(this.start, this.end, this.used, this.recommended);
+  const PeriodUsage(this.start, this.end, this.used, this.recommended, {this.woodDays = 0});
 
   final DateTime start;
   final DateTime end;
   final double? used;
   final double recommended;
+
+  /// Hány fás nap esik az időszakba.
+  final int woodDays;
+}
+
+/// A fás napok összesítése és a becsült megtakarítás.
+class WoodSavings {
+  const WoodSavings({
+    required this.days,
+    required this.hours,
+    required this.measuredDays,
+    required this.savedM3,
+    required this.savedFt,
+    this.avgWoodDay,
+    this.avgGasDay,
+    this.m3PerHour,
+  });
+
+  /// Fás napok száma.
+  final int days;
+
+  /// A megadott fás órák összege.
+  final double hours;
+
+  /// A becslésbe bekerült fás napok (egynapos leolvasás, elég gázos nap a közelben).
+  final int measuredDays;
+
+  /// Becsült megtakarítás m³-ben (a közeli gázos napokhoz képest).
+  final double savedM3;
+
+  /// Becsült megtakarítás Ft-ban az éves elszámolás szerint (az éves kereten
+  /// belül kedvezményes áron).
+  final double savedFt;
+
+  /// Átlagos gázfogyasztás a mért fás napokon.
+  final double? avgWoodDay;
+
+  /// Ugyanezen napok körül a gázos napok átlaga.
+  final double? avgGasDay;
+
+  /// Megtakarítás fás óránként (csak az órával megadott napokból).
+  final double? m3PerHour;
 }
 
 /// Egy hónap számlája havi diktálásnál: a havi keretig kedvezményes, felette

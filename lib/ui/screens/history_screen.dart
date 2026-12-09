@@ -10,6 +10,7 @@ import '../../domain/dates.dart';
 import '../../domain/models.dart';
 import '../../providers.dart';
 import '../../router.dart';
+import '../widgets/charts.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
 
@@ -43,7 +44,16 @@ class HistoryScreen extends ConsumerWidget {
         final deltas = <double?>[
           for (var i = 0; i < rows.length; i++) i + 1 < rows.length ? rows[i].value - rows[i + 1].value : null,
         ];
-        final maxDelta = deltas.whereType<double>().fold<double>(0, math.max);
+        // Az ajánlott (havi keretből napra bontott) mennyiség az előző
+        // leolvasás utáni naptól a leolvasás napjáig.
+        final recs = <double?>[
+          for (var i = 0; i < rows.length; i++)
+            i + 1 < rows.length
+                ? [for (var d = addDays(rows[i + 1].day, 1); !d.isAfter(rows[i].day); d = addDays(d, 1)) m.recommendedOn(d)]
+                    .fold<double>(0, (s, v) => s + v)
+                : null,
+        ];
+        final maxDelta = [...deltas, ...recs].whereType<double>().fold<double>(0, math.max);
         return Column(
           children: [
             BackHeader(title: 'Előzmények', subtitle: 'Napi leolvasások', onBack: () => context.go('/')),
@@ -78,9 +88,12 @@ class HistoryScreen extends ConsumerWidget {
                           ),
                           child: _ReadingRow(
                             reading: rows[i],
+                            wood: m.woodOn(rows[i].day),
                             delta: deltas[i],
                             days: i + 1 < rows.length ? daysBetween(rows[i + 1].day, rows[i].day) : 0,
+                            recommended: recs[i],
                             fraction: deltas[i] == null || maxDelta <= 0 ? 0 : deltas[i]! / (maxDelta * 1.15),
+                            recFraction: recs[i] == null || maxDelta <= 0 ? null : recs[i]! / (maxDelta * 1.15),
                             delayMs: 80 + math.min(i, 12) * 70,
                             onTap: () => context.push(recordLocation(rows[i].day)),
                           ),
@@ -90,7 +103,9 @@ class HistoryScreen extends ConsumerWidget {
                   if (rows.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 16),
-                      child: Text('Koppints egy sorra a szerkesztéshez, húzd balra a törléshez.',
+                      child: Text(
+                          'A sávon a fehér jelölő a napi ajánlott keret; narancs: túllépve.\n'
+                          'Koppints egy sorra a szerkesztéshez, húzd balra a törléshez.',
                           textAlign: TextAlign.center, style: sans(12, color: AppColors.muted)),
                     ),
                 ],
@@ -148,22 +163,34 @@ class _MissingToday extends StatelessWidget {
 class _ReadingRow extends StatelessWidget {
   const _ReadingRow({
     required this.reading,
+    required this.wood,
     required this.delta,
     required this.days,
+    required this.recommended,
     required this.fraction,
+    required this.recFraction,
     required this.delayMs,
     required this.onTap,
   });
 
   final MeterReading reading;
+  final WoodDay? wood;
   final double? delta;
   final int days;
+
+  /// Az időszakra ajánlott mennyiség (`null` az első leolvasásnál).
+  final double? recommended;
   final double fraction;
+
+  /// Az ajánlott mennyiség helye a sávon (0–1).
+  final double? recFraction;
   final int delayMs;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final over = delta != null && recommended != null && delta! > recommended!;
+    final color = over ? AppColors.warn : AppColors.accent;
     return Material(
       color: AppColors.surface1,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: AppColors.line)),
@@ -184,6 +211,12 @@ class _ReadingRow extends StatelessWidget {
                       Text.rich(TextSpan(children: [
                         TextSpan(text: Fmt.m3One(reading.value), style: mono(17)),
                         TextSpan(text: ' m³', style: sans(12, color: AppColors.muted)),
+                        if (wood != null) ...[
+                          const TextSpan(text: '   '),
+                          const WidgetSpan(alignment: PlaceholderAlignment.middle, child: WoodIcon(size: 14)),
+                          if (wood!.hours != null)
+                            TextSpan(text: ' ${Fmt.hours(wood!.hours!)}', style: sans(12, color: AppColors.wood)),
+                        ],
                       ])),
                     ],
                   ),
@@ -196,29 +229,60 @@ class _ReadingRow extends StatelessWidget {
                       Text.rich(
                         TextSpan(children: [
                           if (days > 1) TextSpan(text: '$days nap · ', style: sans(11, color: AppColors.muted)),
+                          if (delta != null && recommended != null)
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 3),
+                                child: Icon(
+                                  over ? Icons.arrow_upward_rounded : Icons.check_rounded,
+                                  size: 14,
+                                  color: over ? AppColors.warn : AppColors.save,
+                                  semanticLabel: over ? 'Ajánlott keret felett' : 'Ajánlott kereten belül',
+                                ),
+                              ),
+                            ),
                           TextSpan(
                             text: delta == null ? 'első' : Fmt.delta(delta!),
-                            style: mono(14, color: delta == null ? AppColors.muted : AppColors.accent),
+                            style: mono(14, color: delta == null ? AppColors.muted : color),
                           ),
                         ]),
                         maxLines: 1,
                         softWrap: false,
                       ),
                       const SizedBox(height: 6),
-                      Container(
-                        height: 5,
-                        decoration: BoxDecoration(color: AppColors.track, borderRadius: BorderRadius.circular(3)),
-                        alignment: Alignment.centerLeft,
-                        child: Grow(
-                          horizontal: true,
-                          delayMs: delayMs,
-                          durationMs: 900,
-                          child: FractionallySizedBox(
-                            widthFactor: fraction.clamp(0, 1),
-                            child: Container(height: 5, decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(3))),
-                          ),
+                      SizedBox(
+                        height: 9,
+                        child: Stack(
+                          alignment: Alignment.centerLeft,
+                          children: [
+                            Container(
+                              height: 5,
+                              decoration: BoxDecoration(color: AppColors.track, borderRadius: BorderRadius.circular(3)),
+                              alignment: Alignment.centerLeft,
+                              child: Grow(
+                                horizontal: true,
+                                delayMs: delayMs,
+                                durationMs: 900,
+                                child: FractionallySizedBox(
+                                  widthFactor: fraction.clamp(0, 1),
+                                  child: Container(height: 5, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3))),
+                                ),
+                              ),
+                            ),
+                            if (recFraction != null)
+                              Align(
+                                alignment: Alignment(recFraction!.clamp(0, 1) * 2 - 1, 0),
+                                child: Container(width: 2, height: 9, decoration: BoxDecoration(color: AppColors.text, borderRadius: BorderRadius.circular(1))),
+                              ),
+                          ],
                         ),
                       ),
+                      if (recommended != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text('keret ${Fmt.m3One(recommended!)}', style: sans(10, color: AppColors.muted), maxLines: 1, softWrap: false),
+                        ),
                     ],
                   ),
                 ),

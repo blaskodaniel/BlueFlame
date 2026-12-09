@@ -122,7 +122,15 @@ class _RingPainter extends CustomPainter {
 // ---------------------------------------------------------------------------
 
 class BarDatum {
-  const BarDatum({required this.value, this.recommended, this.label, this.valueLabel, this.valueSubLabel, this.highlight = false});
+  const BarDatum({
+    required this.value,
+    this.recommended,
+    this.label,
+    this.valueLabel,
+    this.valueSubLabel,
+    this.highlight = false,
+    this.wood = false,
+  });
 
   /// `null`: nincs adat (halvány csonk).
   final double? value;
@@ -133,6 +141,20 @@ class BarDatum {
   /// Második, halványabb sor az értékfelirat alatt (pl. a havi keret: `/107`).
   final String? valueSubLabel;
   final bool highlight;
+
+  /// Fával is fűtöttünk (kis ikon az oszlop alatt).
+  final bool wood;
+}
+
+/// A fás napok ikonja a diagramokon és a listákban.
+class WoodIcon extends StatelessWidget {
+  const WoodIcon({super.key, this.size = 12});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) =>
+      Icon(Icons.fireplace_rounded, size: size, color: AppColors.wood, semanticLabel: 'fával is fűtve');
 }
 
 /// Oszlopdiagram: az ajánlott érték feletti oszlop borostyán, a kiemelt
@@ -271,6 +293,30 @@ class UsageBars extends StatelessWidget {
             ],
           ),
         ),
+        if (bars.any((b) => b.wood)) ...[
+          const SizedBox(height: 4),
+          SizedBox(
+            height: 12,
+            child: Row(
+              children: [
+                for (var i = 0; i < bars.length; i++) ...[
+                  if (i > 0) SizedBox(width: gap),
+                  Expanded(
+                    child: bars[i].wood
+                        ? LayoutBuilder(
+                            builder: (context, c) => OverflowBox(
+                              minWidth: 0,
+                              maxWidth: 12,
+                              child: WoodIcon(size: math.max(7, math.min(12, c.maxWidth + 2))),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
         if (bars.any((b) => b.label != null)) ...[
           const SizedBox(height: 6),
           Row(

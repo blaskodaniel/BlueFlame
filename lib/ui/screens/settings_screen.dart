@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
+import '../../core/reminders.dart';
 import '../../core/theme.dart';
 import '../../data/export.dart';
 import '../../domain/models.dart';
@@ -94,6 +95,27 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   ]),
                 ),
+                const SectionLabel('Emlékeztető'),
+                Rise(
+                  delayMs: 75,
+                  child: _Group(children: [
+                    _Row(
+                      title: 'Napi leolvasás',
+                      subtitle: 'Nem jön, ha aznap már rögzítettél',
+                      trailing: PillToggle(
+                        label: 'Napi emlékeztető',
+                        value: settings.dailyReminder,
+                        onChanged: (v) => _setReminder(context, v, set),
+                      ),
+                    ),
+                    _Row(
+                      title: 'Időpont',
+                      subtitle: 'Nap végén, lefekvés előtt',
+                      onTap: () => _pickReminderTime(context, settings.reminderMinutes, set),
+                      trailing: _Chevron(text: _hhmm(settings.reminderMinutes)),
+                    ),
+                  ]),
+                ),
                 const SectionLabel('Adatok'),
                 Rise(
                   delayMs: 100,
@@ -136,6 +158,34 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
+String _hhmm(int minutes) => '${(minutes ~/ 60).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}';
+
+/// Bekapcsoláskor értesítési engedélyt kér; ha nem kapjuk meg, kikapcsolva marad.
+Future<void> _setReminder(BuildContext context, bool on, void Function(String, Object) set) async {
+  if (!on) {
+    set(AppSettings.kDailyReminder, false);
+    return;
+  }
+  final messenger = ScaffoldMessenger.of(context);
+  if (await ReminderService.instance.requestPermission()) {
+    set(AppSettings.kDailyReminder, true);
+  } else {
+    messenger.showSnackBar(const SnackBar(
+      content: Text('Az emlékeztetőhöz engedélyezd az értesítéseket a telefon beállításaiban.'),
+    ));
+  }
+}
+
+Future<void> _pickReminderTime(BuildContext context, int current, void Function(String, Object) set) async {
+  final picked = await showTimePicker(
+    context: context,
+    initialTime: TimeOfDay(hour: current ~/ 60, minute: current % 60),
+    helpText: 'Emlékeztető időpontja',
+    builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true), child: child!),
+  );
+  if (picked != null) set(AppSettings.kReminderMinutes, picked.hour * 60 + picked.minute);
+}
+
 /// Export: összeállítja a fájlt, és a rendszer mentési ablakával megkérdezi,
 /// hová mentse a felhasználó.
 Future<void> _export(BuildContext context, WidgetRef ref, {required bool csv}) async {
@@ -143,16 +193,18 @@ Future<void> _export(BuildContext context, WidgetRef ref, {required bool csv}) a
   final repo = ref.read(repositoryProvider);
   final now = DateTime.now();
   final readings = await repo.watchReadings().first;
+  final woodDays = await repo.watchWoodDays().first;
   final String content;
   final String fileName;
   final String mimeType;
   if (csv) {
-    content = buildReadingsCsv(readings);
+    content = buildReadingsCsv(readings, woodDays: woodDays);
     fileName = exportFileName('leolvasasok', 'csv', now);
     mimeType = 'text/csv';
   } else {
     content = buildBackupJson(
       readings: readings,
+      woodDays: woodDays,
       settings: await repo.watchSettings().first,
       monthlyKeretMJ: await repo.watchMonthlyTargets().first,
       appVersion: ref.read(appVersionProvider).value ?? '',
